@@ -2,6 +2,13 @@
 
 # Reckoning Checkoning (WoW: Forever) v1.0.1
 
+[![MasterRed](https://img.shields.io/badge/MasterRed-Play%20smarter%20%7C%20Know%20more-DB353A?labelColor=141416)](https://github.com/masterred92) ![Independent developer](https://img.shields.io/badge/Independent-Developer-E7E7EA?labelColor=141416)
+
+**Track Reckoning charges and Seal of Command procs when the client exposes them.**
+
+[Explore the MasterRed addon collection](https://github.com/masterred92)
+
+
 [![Tests](https://github.com/masterred92/ReckoningCheckoning/actions/workflows/tests.yml/badge.svg)](https://github.com/masterred92/ReckoningCheckoning/actions/workflows/tests.yml) [![WoW: Forever](https://img.shields.io/badge/WoW%3A%20Forever-Interface%2016001-c8a165)](https://github.com/masterred92/ReckoningCheckoning/blob/main/ReckoningCheckoning.toc) [![License: MIT](https://img.shields.io/github/license/masterred92/ReckoningCheckoning)](https://github.com/masterred92/ReckoningCheckoning/blob/main/LICENSE)
 
 A Reckoning and Seal of Command counter for Paladins. A small holy-gold box shows your stored **Reckoning** charges (0 to 4) and flashes **COMMAND!** when it can see a Seal of Command proc (see *Where the numbers come from*). When the fight ends it shows Seal of Command's damage, its share of your damage and the average per proc, taken from the game's own damage meter.
@@ -60,3 +67,8 @@ The box only appears on a Paladin. Move it by dragging; resize it with the corne
 
 ## Licence
 MIT. Written from scratch; no code copied from other addons.
+
+## More from MasterRed
+
+- [Speed of Light](https://github.com/masterred92/LightSpeed)
+- [Swing State](https://github.com/masterred92/SwingState)
