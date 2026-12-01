@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.0
+- `/reck history` displays recent Command and Reckoning observations, retaining up to 100 fights across session resets. Unavailable values remain unknown; duplicate finishes are ignored.
+
 ## 1.0.1
 - Fixed: in combat a hidden Reckoning buff could be read as 0 charges, so a fight could look like every stored charge had been spent. This client hides buff details from addons during combat unless the game marks a spell as always visible, and a hidden buff looks the same as no buff. A hidden count is now treated as unknown: the box shows `?/4` and nothing is counted from it.
 - Reckoning Checkoning now checks what the client allows (at login, at the start of each fight and on `/reck debug`) and picks how to count: from the Reckoning buff when the game keeps it visible, otherwise from your own Seal of Command and Reckoning cast events if the game sends them. Extra attacks spent can only be seen from the buff, so without it they show as `?`, never as a made-up 0.
