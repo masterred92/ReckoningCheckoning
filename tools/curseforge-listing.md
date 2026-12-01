@@ -4,7 +4,7 @@
 
 Track visible Reckoning charges and Seal of Command procs in a holy-gold Paladin tracker.
 
-## Description (copy from here)
+## Description
 
 # Reckoning Checkoning
 
@@ -34,11 +34,3 @@ Built for World of Warcraft: Forever (Interface 16001). A compact, movable track
 The Forever client restricts combat information. Alerts and proc counts depend on visible events. Damage statistics are only available when the game's meter returns readable data from an identified fight. The addon never bypasses those restrictions.
 
 [Source code and issues](https://github.com/masterred92/ReckoningCheckoning)
-
-## Gallery plan
-
-1. Actual combat tracker in its class theme, with a representative detected alert.
-2. Post-fight statistics and compact layout.
-3. Graphical fight history.
-
-Use only genuine screenshots or clearly labelled offline code-driven previews with simulated data and substitute fonts/textures. Do not use AI-designed mockups or imply unavailable proc data can be measured.
