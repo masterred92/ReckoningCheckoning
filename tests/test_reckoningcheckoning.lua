@@ -165,4 +165,11 @@ check(not UI.Frame():IsShown() and M.printed("only shows on a Paladin"), "hidden
 M.class = "PALADIN"
 M.slash("/reck", "show")
 check(UI.Frame():IsShown(), "show")
+local history = RC.DB().history
+check(type(history) == "table" and #history >= 2, "historical fights survive session reset")
+local count = #history
+RC.FinishFight(RC.fight, nil)
+check(#history == count, "duplicate fight finish ignored")
+M.prints = {}; M.slash("/reck", "history")
+check(M.printed("observed"), "history command reports observations")
 M.done("ReckoningCheckoning")
