@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+- Separate graphical fight history: `/reck historyui` shows the newest ten stored fights, observed statistics and damage-share bars. Existing text history remains available.
+- Reject old meter sessions; preserve recorded counts on rapid successive pulls even when meter data is unavailable.
+- Session averages use paired damage and observed count samples collected with this version. Existing totals and history are preserved; prior average samples cannot be verified.
+- Larger charge pips, bounded statistics, opt-in idle fade, compact layout, lock button, click-through, and quick settings menu.
+
 ## 1.1.0
 - `/reck history` displays recent Command and Reckoning observations, retaining up to 100 fights across session resets. Unavailable values remain unknown; duplicate finishes are ignored.
 
