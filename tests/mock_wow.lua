@@ -17,6 +17,12 @@ local function frameObj(name)
     if k == "IsShown" then return function() return t.shown end end
     if k == "Show" then return function() t.shown = true end end
     if k == "Hide" then return function() t.shown = false end end
+    if k == "SetSize" then return function(_, w, h) t.width, t.height = w, h end end
+    if k == "SetHeight" then return function(_, h) t.height = h end end
+    if k == "GetWidth" then return function() return t.width or 0 end end
+    if k == "GetHeight" then return function() return t.height or 0 end end
+    if k == "IsProtected" then return function() return t.protected == true end end
+    if k == "ClearAllPoints" then return function() t.points = {} end end
     if k == "SetShown" then return function(_, v) t.shown = v and true or false end end
     if k == "SetText" then return function(_, v) t.text_ = v end end
     if k == "GetText" then return function() return t.text_ end end
