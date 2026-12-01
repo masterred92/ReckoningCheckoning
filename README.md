@@ -1,6 +1,12 @@
-<p align="center"><img src="media/screenshots/mockup.png" alt="Reckoning Checkoning layout" width="640"></p>
+# Reckoning Checkoning (WoW: Forever) v1.2.0
 
-# Reckoning Checkoning (WoW: Forever) v1.1.0
+**Track visible Reckoning charges and Seal of Command procs in a holy-gold Paladin tracker.**
+
+New: `/reck historyui` opens a separate graphical view of the newest ten stored fights. Unknown values are marked `?`. Damage bars represent the tracked spell's share of observed total damage. Session averages use matched observations recorded after the update; previous totals, settings and fight history are retained. Visible counts can be incomplete under Forever's combat-data restrictions.
+
+- Four charge pips and a large Reckoning counter; live Command alerts when exposed by the client.
+- Talent-aware auto mode or choose Reckoning, Command, or both.
+- Compact mode, idle fade, lock, click-through, and a right-click settings menu.
 
 `/reck history` shows recent observed proc and damage history, preserving unknown values.
 
