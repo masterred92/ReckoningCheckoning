@@ -14,6 +14,9 @@ local BAR = "Interface\\TargetingFrame\\UI-StatusBar"
 local GRIP = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up"
 local BG, EDGE = "Interface\\Tooltips\\UI-Tooltip-Background", "Interface\\Tooltips\\UI-Tooltip-Border"
 local MIN_W, MIN_H, MAX_W, MAX_H = 180, 120, 480, 300
+local LOCKED, UNLOCKED = "Interface\\Buttons\\LockButton-Locked-Up", "Interface\\Buttons\\LockButton-Unlocked-Up"
+local COMPACT_H = 64
+local hovering, flashLeft = false, 0
 UI.DEFAULT_POINT = { "CENTER", 0, -210 }
 
 local function fs(parent, font)
@@ -43,9 +46,41 @@ function UI.ApplyTheme(th)
   UI.RefreshCharges()
 end
 
+function UI.UpdateAlpha()
+  if frame then
+    frame:SetAlpha((not settings.fade or hovering or RC.fight.inCombat or C.InCombat() or flashLeft > 0) and 1 or 0.35)
+  end
+end
+
+function UI.UpdateLock()
+  if not frame or (C.InCombat() and frame:IsProtected()) then return end
+  local through = settings.locked and settings.clickThrough
+  frame.lock.icon:SetTexture(settings.locked and LOCKED or UNLOCKED)
+  frame.grip:SetShown(not settings.locked and not settings.compact)
+  frame:EnableMouse(not through); frame.lock:EnableMouse(not through)
+  frame.reset:EnableMouse(not through)
+  if through then hovering = false end
+  UI.UpdateAlpha()
+end
+
 function UI.ApplyLayout()
-  frame:SetSize(settings.width, settings.height)
+  if C.InCombat() and frame:IsProtected() then return end
+  local compact = settings.compact == true
+  frame:SetResizeBounds(MIN_W, compact and COMPACT_H or MIN_H, MAX_W, compact and COMPACT_H or MAX_H)
+  frame:SetSize(settings.width, compact and COMPACT_H or settings.height)
   frame:SetScale(settings.scale)
+  for _, item in ipairs({ frame.icon, frame.title, frame.tree, frame.rule, frame.lines }) do item:SetShown(not compact) end
+  frame.reset:SetShown(not compact and not C.InCombat())
+  frame.head:ClearAllPoints(); frame.big:ClearAllPoints(); frame.bar:ClearAllPoints()
+  frame.head:SetPoint("TOPLEFT", 10, compact and -8 or -33)
+  frame.head:SetPoint("RIGHT", -80, 0)
+  frame.big:SetPoint("TOPRIGHT", compact and -28 or -12, compact and -7 or -32)
+  frame.bar:SetPoint("BOTTOMLEFT", 10, compact and 9 or 30)
+  frame.bar:SetPoint("BOTTOMRIGHT", -10, compact and 9 or 30)
+  for i, p in ipairs(frame.pips) do
+    p:ClearAllPoints(); p:SetPoint("TOPRIGHT", (compact and -28 or -12) - (RC.RECK_MAX - i) * 17, compact and -32 or -58)
+  end
+  UI.UpdateLock()
 end
 
 -- Shown when the setting is on and the character is a Paladin.
@@ -66,6 +101,9 @@ function UI.Build(database, s)
   frame:SetResizable(true)
   frame:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H)
   frame:RegisterForDrag("LeftButton")
+  frame:SetScript("OnEnter", function() hovering = true; UI.UpdateAlpha() end)
+  frame:SetScript("OnLeave", function() hovering = false; UI.UpdateAlpha() end)
+  frame:SetScript("OnMouseUp", function(self, button) if button == "RightButton" then UI.OpenMenu(self) end end)
   frame:SetScript("OnDragStart", function(self) if not settings.locked then self:StartMoving() end end)
   frame:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
@@ -77,11 +115,18 @@ function UI.Build(database, s)
   icon:SetTexture(ICON)
   icon:SetSize(18, 18)
   icon:SetPoint("TOPLEFT", 8, -7)
+  frame.icon = icon
   frame.title = fs(frame, "GameFontNormal")
   frame.title:SetPoint("LEFT", icon, "RIGHT", 5, 0)
   frame.title:SetText("Reckoning Checkoning")
   frame.tree = fs(frame, "GameFontDisableSmall")
-  frame.tree:SetPoint("TOPRIGHT", -9, -11)
+  local lock = CreateFrame("Button", nil, frame)
+  lock:SetSize(16, 16); lock:SetPoint("TOPRIGHT", -7, -8)
+  lock.icon = lock:CreateTexture(nil, "ARTWORK"); lock.icon:SetAllPoints()
+  lock.icon:SetTexCoord(6 / 32, 25 / 32, 7 / 32, 25 / 32)
+  lock:SetScript("OnClick", function() settings.locked = not settings.locked; UI.UpdateLock() end)
+  frame.lock = lock
+  frame.tree:SetPoint("RIGHT", lock, "LEFT", -2, 0)
   frame.tree:SetJustifyH("RIGHT")
   frame.title:SetPoint("RIGHT", frame.tree, "LEFT", -4, 0)
   frame.title:SetWordWrap(false)
@@ -102,7 +147,7 @@ function UI.Build(database, s)
   frame.pips = {}
   for i = 1, RC.RECK_MAX do
     local p = frame:CreateTexture(nil, "ARTWORK")
-    p:SetSize(12, 6)
+    p:SetSize(14, 6)
     p:SetPoint("TOPRIGHT", -12 - (RC.RECK_MAX - i) * 15, -58)
     frame.pips[i] = p
   end
@@ -117,6 +162,7 @@ function UI.Build(database, s)
   frame.bar:SetPoint("BOTTOMLEFT", 10, 30)
   frame.bar:SetPoint("BOTTOMRIGHT", -10, 30)
   frame.bar:SetHeight(10)
+  frame.lines:SetPoint("BOTTOM", frame.bar, "TOP", 0, 1)
   frame.bar:SetMinMaxValues(0, 1)
   frame.bar:SetValue(0)
   local barBg = frame.bar:CreateTexture(nil, "BACKGROUND")
@@ -139,10 +185,12 @@ function UI.Build(database, s)
   grip:SetScript("OnMouseDown", function() if not settings.locked then frame:StartSizing("BOTTOMRIGHT") end end)
   grip:SetScript("OnMouseUp", function()
     frame:StopMovingOrSizing()
+    if settings.compact then return end
     settings.width = math.floor(frame:GetWidth() + 0.5)
     settings.height = math.floor(frame:GetHeight() + 0.5)
   end)
 
+  frame.grip = grip
   -- flash: the whole box lights up gold and fades over half a second
   frame.flash = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
   frame.flash:SetPoint("TOPLEFT", 3, -3)
@@ -160,15 +208,15 @@ end
 
 function UI.Frame() return frame end
 
-local flashLeft = 0
 local function flashTick(_, elapsed)
   flashLeft = flashLeft - elapsed
-  if flashLeft <= 0 then frame.flash:SetAlpha(0); frame:SetScript("OnUpdate", nil) return end
+  if flashLeft <= 0 then frame.flash:SetAlpha(0); frame:SetScript("OnUpdate", nil); UI.UpdateAlpha(); return end
   frame.flash:SetAlpha(0.45 * flashLeft / 0.5)
 end
 local function flash()
   flashLeft = 0.5
   frame.flash:SetAlpha(0.45)
+  UI.UpdateAlpha()
   frame:SetScript("OnUpdate", flashTick)
 end
 
@@ -210,7 +258,7 @@ function UI.RefreshCharges()
 end
 
 function UI.OnCombat(inCombat)
-  if frame then frame.reset:SetShown(not inCombat) end -- no Reset button in combat
+  if frame then frame.reset:SetShown(not inCombat and not settings.compact); UI.UpdateAlpha() end -- no Reset button in combat
   if inCombat and not ticker then
     ticker = C_Timer.NewTicker(0.5, function() Core.SafeCall("live", UI.RenderLive) end)
   elseif not inCombat and ticker then
@@ -267,14 +315,18 @@ end
 
 function UI.Refresh()
   if not frame then return end
+  if UI.RefreshHistory then UI.RefreshHistory() end
   UI.RefreshCharges()
   if RC.fight.inCombat then UI.RenderLive() return end
   if not frame.head:GetText() or frame.head:GetText() == "" then frame.head:SetText(L["Light be with you"]) end
   frame.lines:SetText(table.concat(UI.Lines(), "\n"))
   local f, s = RC.lastFight, RC.SessionStats() or {}
   local share, label
-  if RC.Mode() == "reckoning" then share, label = (f and f.reckShare) or s.reckShare, L["Reckoning share"]
-  else share, label = (f and f.cmdShare) or s.cmdShare, L["Command share"] end
+  if RC.Mode() == "reckoning" then
+    label = L["Reckoning share"]; if f then share = f.reckShare else share = s.reckShare end
+  else
+    label = L["Command share"]; if f then share = f.cmdShare else share = s.cmdShare end
+  end
   frame.bar:SetMinMaxValues(0, 1)
   frame.bar:SetValue(share or 0)
   frame.barText:SetText(label .. " " .. RC.Pct(share))
@@ -314,10 +366,80 @@ end
 UI.MIN_W, UI.MIN_H, UI.MAX_W, UI.MAX_H = MIN_W, MIN_H, MAX_W, MAX_H
 
 -- ---------- slash command (names live in ns.SLASH, top of ReckoningCheckoning.lua) ----------
+
+-- Separate, read-only history window. Existing chat history and saved rows are unchanged.
+local historyWindow
+function UI.RefreshHistory()
+  if not historyWindow or not historyWindow:IsShown() then return end
+  local history = db and db.history or {}
+  local isReck = RC.Mode() == "reckoning"
+  local metric = isReck and "Reckoning" or "Command"
+  local key = isReck and "reck" or "cmd"
+  historyWindow.title:SetText("Reckoning Checkoning - " .. metric)
+  historyWindow.note:SetText(("%d stored fights | newest 10 | ? = unknown"):format(#history))
+  local accent = RC.theme and RC.theme.accent or { 1, 0.82, 0.4 }
+  historyWindow:SetBackdropBorderColor(unpack(RC.theme and RC.theme.frame or accent))
+  for i, row in ipairs(historyWindow.rows) do
+    local h = history[#history - i + 1]
+    row:SetShown(h ~= nil)
+    if h then
+      row.when:SetText(date("%d %b %H:%M", h.at) .. " | " .. math.floor(h.duration or 0) .. "s")
+      row.detail:SetText(("Command %s / gained %s / swings %s"):format(tostring(h.command or "?"), tostring(h.gained or "?"), tostring(h.spent or "?")))
+      local damage, total = h[key], h.total
+      local share = type(damage) == "number" and type(total) == "number" and total > 0 and damage / total or nil
+      row.bar:SetStatusBarColor(unpack(accent))
+      row.bar:SetValue(share and math.max(0, math.min(1, share)) or 0)
+      row.value:SetText(RC.Short(damage) .. " / " .. RC.Short(total) .. " (" .. RC.Pct(share) .. ")")
+    end
+  end
+end
+
+function UI.ShowHistory()
+  if not frame or C.InCombat() then return end
+  if not historyWindow then
+    local w = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    historyWindow = w
+    w:SetSize(400, 422); w:SetPoint("CENTER"); w:SetFrameStrata("DIALOG")
+    w:SetClampedToScreen(true); w:EnableMouse(true); w:SetMovable(true)
+    w:RegisterForDrag("LeftButton")
+    w:SetScript("OnDragStart", w.StartMoving)
+    w:SetScript("OnDragStop", w.StopMovingOrSizing)
+    w:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+      edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+      insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    w:SetBackdropColor(0.07, 0.06, 0.05, 0.96)
+    w.title = fs(w, "GameFontNormalLarge"); w.title:SetPoint("TOPLEFT", 12, -12)
+    w.note = fs(w); w.note:SetPoint("TOPLEFT", 12, -34)
+    local close = CreateFrame("Button", nil, w, "UIPanelButtonTemplate")
+    close:SetSize(60, 20); close:SetPoint("TOPRIGHT", -8, -8); close:SetText("Close")
+    close:SetScript("OnClick", function() w:Hide() end)
+    w.rows = {}
+    for i = 1, 10 do
+      local row = CreateFrame("Frame", nil, w)
+      row:SetSize(376, 34); row:SetPoint("TOPLEFT", 12, -54 - (i - 1) * 35)
+      row.when = fs(row); row.when:SetPoint("TOPLEFT", 0, 0)
+      row.value = fs(row); row.value:SetPoint("TOPRIGHT", 0, 0); row.value:SetJustifyH("RIGHT")
+      row.detail = fs(row); row.detail:SetPoint("TOPLEFT", 0, -12)
+      row.bar = CreateFrame("StatusBar", nil, row)
+      row.bar:SetPoint("BOTTOMLEFT", 0, 0); row.bar:SetPoint("BOTTOMRIGHT", 0, 0); row.bar:SetHeight(6)
+      row.bar:SetStatusBarTexture(BAR); row.bar:SetMinMaxValues(0, 1)
+      local back = row.bar:CreateTexture(nil, "BACKGROUND")
+      back:SetAllPoints(); back:SetColorTexture(0, 0, 0, 0.55)
+      w.rows[i] = row
+    end
+  end
+  historyWindow:Show()
+  UI.RefreshHistory()
+end
+
+function UI.HistoryFrame() return historyWindow end
+
 local function help()
+  Core.Print("/reck historyui - graphical fight history")
   local c = ns.SLASH[1]
   Core.Print(c .. " show | hide | lock | unlock | resetpos | scale 0.5-2 | size <w> <h> | reset | test")
   Core.Print(c .. " mode auto|reckoning|command|both  |  sound big|every|record|off  |  soundfile theme|chime|bell|holy")
+  Core.Print(c .. " fade | compact | clickthrough | menu")
   Core.Print(c .. " meter (last fight's damage-meter lines) | theme | debug | report")
 end
 
@@ -330,8 +452,13 @@ SlashCmdList.KENNYRECKONINGCHECKONING = function(msg)
     if not RC.ClassMatches() then Core.Print(L["this box only shows on a Paladin."]) end
     UI.UpdateVisibility(); UI.Refresh()
   elseif cmd == "hide" then settings.shown = false; UI.UpdateVisibility()
-  elseif cmd == "lock" then settings.locked = true; Core.Print(L["frame locked."])
-  elseif cmd == "unlock" then settings.locked = false; Core.Print(L["frame unlocked."])
+  elseif cmd == "lock" then settings.locked = true; UI.UpdateLock(); Core.Print(L["frame locked."])
+  elseif cmd == "unlock" then settings.locked = false; UI.UpdateLock(); Core.Print(L["frame unlocked."])
+  elseif cmd == "fade" then settings.fade = not settings.fade; UI.UpdateAlpha()
+  elseif cmd == "compact" then settings.compact = not settings.compact; UI.ApplyLayout(); UI.Refresh()
+  elseif cmd == "clickthrough" then settings.clickThrough = not settings.clickThrough; UI.UpdateLock()
+    if settings.clickThrough then Core.Print("Click-through when locked; /reck unlock restores mouse input.") end
+  elseif cmd == "menu" then UI.OpenMenu(frame)
   elseif cmd == "resetpos" then
     db.point = nil; settings.width, settings.height, settings.scale = RC.DEFAULTS.width, RC.DEFAULTS.height, 1
     UI.ApplyLayout(); UI.Place(); Core.Print(L["frame moved back to its default spot and size."])
@@ -362,10 +489,38 @@ SlashCmdList.KENNYRECKONINGCHECKONING = function(msg)
       local tag = RC.COMMAND_METER[row.spellID] and "  <- Seal of Command" or (RC.RECK_METER[row.spellID] and "  <- Reckoning" or "")
       Core.Print(("  %d  %s  %s%s"):format(row.spellID, tostring(name), RC.Short(row.amount), tag))
     end
+  elseif cmd == "historyui" then UI.ShowHistory()
   elseif cmd == "history" then
     Core.Print("Recent fights: observed values only; unknown values are ?.")
     for _, line in ipairs(RC.HistoryLines()) do Core.Print(line) end
   elseif cmd == "debug" then Core.PrintDebug()
   elseif cmd == "report" then Core.ShowReport(RC.StateLines())
   else help() end
+end
+
+-- Match the other class trackers' out-of-combat quick options without changing the theme.
+function UI.OpenMenu(owner)
+  if not frame or C.InCombat() or not (MenuUtil and MenuUtil.CreateContextMenu) then return false end
+  return Core.SafeCall("menu", MenuUtil.CreateContextMenu, owner or frame, function(_, root)
+    root:CreateTitle("Reckoning Checkoning")
+    local run = SlashCmdList.KENNYRECKONINGCHECKONING
+    local function act(msg) return function() if not C.InCombat() then run(msg) end end end
+    local mode = root:CreateButton("Display mode")
+    for _, m in ipairs({ "auto", "reckoning", "command", "both" }) do
+      mode:CreateRadio(m, function() return settings.mode == m end, act("mode " .. m))
+    end
+    local sound = root:CreateButton("Sound")
+    for _, m in ipairs({ "big", "every", "record", "off" }) do
+      sound:CreateRadio(m, function() return settings.sound == m end, act("sound " .. m))
+    end
+    root:CreateCheckbox("Idle fade", function() return settings.fade end, act("fade"))
+    root:CreateCheckbox("Compact mode", function() return settings.compact end, act("compact"))
+    root:CreateCheckbox("Locked", function() return settings.locked end, function() if not C.InCombat() then run(settings.locked and "unlock" or "lock") end end)
+    root:CreateCheckbox("Click-through when locked", function() return settings.clickThrough end, act("clickthrough"))
+    root:CreateDivider()
+    root:CreateButton("Fight history", act("historyui"))
+    root:CreateButton("Test preview", act("test"))
+    root:CreateButton("Reset session", act("reset"))
+    root:CreateButton("Reset position", act("resetpos"))
+  end)
 end

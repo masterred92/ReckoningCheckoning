@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Reckoning Checkoning
-## Notes: Reckoning and Seal of Command counter for Paladins: stored Reckoning charges and COMMAND! procs live, then damage, share and average from the game's own damage meter. Blizzard sounds and textures only.
+## Notes: Track visible Reckoning charges and Seal of Command procs in a holy-gold Paladin tracker. Post-combat damage and graphical history when data is available.
 ## Author: Kenny
-## Version: 1.1.0
+## Version: 1.2.0
 ## SavedVariables: KennyReckoningCheckoningDB
 ## X-License: MIT
 ## IconTexture: Interface\Icons\Spell_Holy_BlessingOfStrength

@@ -45,6 +45,7 @@ RC.MODES = { auto = true, reckoning = true, command = true, both = true }
 
 RC.DEFAULTS = {
   shown = true, locked = false, scale = 1, width = 240, height = 150,
+  fade = false, compact = false, clickThrough = false,
   sound = "big", soundFile = "theme", mode = "auto", streakProcs = 2, streakSeconds = 4,
 }
 
@@ -324,17 +325,29 @@ function RC.MeterAvailable()
   return avail == true, why
 end
 
-function RC.MeterSource()
+local function meterSessionIDs()
+  if not (C_DamageMeter and C_DamageMeter.GetAvailableCombatSessions) then return nil end
+  local ok, list = pcall(C_DamageMeter.GetAvailableCombatSessions)
+  if not ok or C.IsSecret(list) or type(list) ~= "table" then return nil end
+  local ids = {}
+  for _, entry in ipairs(list) do
+    local id = C.SafeNumber(entry.sessionID)
+    if id then ids[id] = true end
+  end
+  return ids
+end
+
+function RC.MeterSource(excluded)
   if not C_DamageMeter then return nil end
   local guid = playerGUID()
   local dmg = Enum and Enum.DamageMeterType and Enum.DamageMeterType.DamageDone or 0
   if C_DamageMeter.GetAvailableCombatSessions and C_DamageMeter.GetCombatSessionSourceFromID then
     local ok, list = pcall(C_DamageMeter.GetAvailableCombatSessions)
     local newest
-    if ok and type(list) == "table" then
+    if ok and not C.IsSecret(list) and type(list) == "table" then
       for _, s in ipairs(list) do
         local id = C.SafeNumber(s.sessionID)
-        if id and (not newest or id > newest) then newest = id end
+        if id and (not excluded or not excluded[id]) and (not newest or id > newest) then newest = id end
       end
     end
     if newest then
@@ -342,6 +355,7 @@ function RC.MeterSource()
       if ok2 and type(src) == "table" then return src end
     end
   end
+  if excluded then return nil end -- no identified new session: never reuse a previous fight
   if C_DamageMeter.GetCombatSessionSourceFromType then
     local cur = Enum and Enum.DamageMeterSessionType and Enum.DamageMeterSessionType.Current or 1
     local ok, src = pcall(C_DamageMeter.GetCombatSessionSourceFromType, cur, dmg, guid)
@@ -378,24 +392,40 @@ function RC.ReadMeter(src)
 end
 
 -- ---------- fights ----------
+local pendingFight
+local function finishPending()
+  if pendingFight and not pendingFight.done then RC.FinishFight(pendingFight, nil) end
+  pendingFight = nil
+end
+
 function RC.StartFight()
+  finishPending() -- keep observations from a pull that ended before the meter was readable
   RC.fight = newFight()
+  RC.fight.previousSessions = meterSessionIDs()
   RC.fight.inCombat = true
   if ns.UI then ns.UI.OnCombat(true) end
 end
 
 function RC.EndFight()
   local f = RC.fight
+  if not f.inCombat or f.done then
+    -- A reload during combat can have no captured start event; still restore the idle UI.
+    if ns.UI then ns.UI.OnCombat(false) end
+    return
+  end
   f.inCombat = false
+  pendingFight = f
   f.duration = math.max(0, now() - f.start)
   if ns.UI then ns.UI.OnCombat(false) end
   RC.UpdateCharges()
+  f.commandKnown, f.gainsKnown, f.spentKnown = RC.CanCountCommand(), RC.CanCountGains(), RC.CanCountSpent(f)
   local tries = 0
   local function attempt()
     tries = tries + 1
     if RC.fight ~= f or f.done then return end
-    local r = RC.ReadMeter()
-    if r or tries >= 4 then RC.FinishFight(f, r) return end
+    local src = f.previousSessions and RC.MeterSource(f.previousSessions)
+    local r = src and RC.ReadMeter(src)
+    if r or tries >= 4 then RC.FinishFight(f, r); pendingFight = nil; return end
     C_Timer.After(1, attempt)
   end
   C_Timer.After(0.5, attempt)
@@ -404,8 +434,9 @@ end
 function RC.FinishFight(f, r)
   if f.done then return RC.lastFight end
   f.done = true
+  if f.commandKnown == nil then f.commandKnown, f.gainsKnown, f.spentKnown = RC.CanCountCommand(), RC.CanCountGains(), RC.CanCountSpent(f) end
   local res = { command = f.command, gained = f.gained, spent = f.spent, duration = f.duration or 0,
-    commandKnown = RC.CanCountCommand(), gainsKnown = RC.CanCountGains(), spentKnown = RC.CanCountSpent(f) }
+    commandKnown = f.commandKnown, gainsKnown = f.gainsKnown, spentKnown = f.spentKnown }
   if r then
     res.total = r.total
     if r.cmdSplit then
@@ -432,7 +463,11 @@ function RC.FinishFight(f, r)
       if f.spent > 0 or f.gained > 0 or r.reckSplit then db.reckSplits = r.reckSplit end
       if r.cmdSplit then
         s.cmdDmg = s.cmdDmg + r.cmd
-        if res.commandKnown then s.cmdMeasured = s.cmdMeasured + f.command end
+        if res.cmdAvg then
+          s.cmdMeasured = s.cmdMeasured + f.command
+          s.cmdMatchedDamage = (s.cmdMatchedDamage or 0) + r.cmd
+          s.cmdMatchedCount = (s.cmdMatchedCount or 0) + f.command
+        end
         if res.cmdAvg and res.cmdAvg > s.bestAvg and f.command >= 2 then
           local beaten = s.bestAvg > 0
           s.bestAvg = res.cmdAvg
@@ -442,7 +477,11 @@ function RC.FinishFight(f, r)
       end
       if r.reckSplit then
         s.reckDmg = s.reckDmg + r.reck
-        if res.spentKnown then s.reckMeasured = s.reckMeasured + f.spent end
+        if res.reckAvg then
+          s.reckMeasured = s.reckMeasured + f.spent
+          s.reckMatchedDamage = (s.reckMatchedDamage or 0) + r.reck
+          s.reckMatchedCount = (s.reckMatchedCount or 0) + f.spent
+        end
       end
     end
   end
@@ -462,6 +501,7 @@ end
 
 function RC.ResetSession()
   if not db then return end
+  finishPending()
   db.session = newSession()
   RC.lastFight = nil
   if ns.UI then ns.UI.Refresh() end
@@ -474,9 +514,9 @@ function RC.SessionStats()
     command = s.command, gained = s.gained, spent = s.spent, fights = s.fights, total = s.total,
     cmdDmg = s.cmdDmg, reckDmg = s.reckDmg, bestAvg = s.bestAvg,
     cmdShare = (s.total > 0 and s.cmdDmg > 0) and s.cmdDmg / s.total or nil,
-    cmdAvg = s.cmdMeasured > 0 and s.cmdDmg / s.cmdMeasured or nil,
+    cmdAvg = (s.cmdMatchedCount or 0) > 0 and s.cmdMatchedDamage / s.cmdMatchedCount or nil,
     reckShare = (s.total > 0 and s.reckDmg > 0) and s.reckDmg / s.total or nil,
-    reckAvg = s.reckMeasured > 0 and s.reckDmg / s.reckMeasured or nil,
+    reckAvg = (s.reckMatchedCount or 0) > 0 and s.reckMatchedDamage / s.reckMatchedCount or nil,
   }
 end
 

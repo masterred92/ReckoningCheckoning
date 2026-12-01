@@ -17,6 +17,12 @@ local function frameObj(name)
     if k == "IsShown" then return function() return t.shown end end
     if k == "Show" then return function() t.shown = true end end
     if k == "Hide" then return function() t.shown = false end end
+    if k == "SetSize" then return function(_, w, h) t.width, t.height = w, h end end
+    if k == "SetHeight" then return function(_, h) t.height = h end end
+    if k == "GetWidth" then return function() return t.width or 0 end end
+    if k == "GetHeight" then return function() return t.height or 0 end end
+    if k == "IsProtected" then return function() return t.protected == true end end
+    if k == "ClearAllPoints" then return function() t.points = {} end end
     if k == "SetShown" then return function(_, v) t.shown = v and true or false end end
     if k == "SetText" then return function(_, v) t.text_ = v end end
     if k == "GetText" then return function() return t.text_ end end
@@ -93,7 +99,7 @@ function M.install(env)
   end
   env.C_DamageMeter = {
     IsDamageMeterAvailable = function() return true, "" end,
-    GetAvailableCombatSessions = function() return { { sessionID = 7, name = "fight", durationSeconds = 10 } } end,
+    GetAvailableCombatSessions = function() return { { sessionID = M.meterSessionID or 7, name = "fight", durationSeconds = 10 } } end,
     GetCombatSessionSourceFromID = function() return meterSource() end,
     GetCombatSessionSourceFromType = function() return meterSource() end }
   env.UnitClass = function() return M.className or "Paladin", M.class or "PALADIN", 2 end
@@ -146,6 +152,7 @@ function M.loadAddon(dir, name)
 end
 
 function M.fire(event, ...)
+  if event == "PLAYER_REGEN_ENABLED" and not M.holdMeterSession then M.meterSessionID = (M.meterSessionID or 7) + 1 end
   for _, f in ipairs(M.frames) do
     if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
   end
