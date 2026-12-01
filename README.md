@@ -1,6 +1,8 @@
 <p align="center"><img src="media/screenshots/mockup.png" alt="Reckoning Checkoning layout" width="640"></p>
 
-# Reckoning Checkoning (WoW: Forever) v1.0.1
+# Reckoning Checkoning (WoW: Forever) v1.1.0
+
+`/reck history` shows recent observed proc and damage history, preserving unknown values.
 
 [![MasterRed](https://img.shields.io/badge/MasterRed-Play%20smarter%20%7C%20Know%20more-DB353A?labelColor=141416)](https://github.com/masterred92) ![Independent developer](https://img.shields.io/badge/Independent-Developer-E7E7EA?labelColor=141416)
 

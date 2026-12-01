@@ -402,6 +402,7 @@ function RC.EndFight()
 end
 
 function RC.FinishFight(f, r)
+  if f.done then return RC.lastFight end
   f.done = true
   local res = { command = f.command, gained = f.gained, spent = f.spent, duration = f.duration or 0,
     commandKnown = RC.CanCountCommand(), gainsKnown = RC.CanCountGains(), spentKnown = RC.CanCountSpent(f) }
@@ -420,6 +421,9 @@ function RC.FinishFight(f, r)
   end
   RC.lastFight = res
   if db and (f.command > 0 or f.gained > 0 or f.spent > 0 or (r and r.total > 0)) then
+    db.history = type(db.history) == "table" and db.history or {}
+    db.history[#db.history + 1] = { at = C.Now(), duration = res.duration, command = res.commandKnown and res.command or nil, gained = res.gainsKnown and res.gained or nil, spent = res.spentKnown and res.spent or nil, cmd = res.cmd, reck = res.reck, total = res.total }
+    while #db.history > 100 do table.remove(db.history, 1) end
     local s = db.session
     s.fights = s.fights + 1
     if r then
@@ -444,6 +448,16 @@ function RC.FinishFight(f, r)
   end
   if ns.UI then ns.UI.Refresh() end
   return res
+end
+
+function RC.HistoryLines()
+  local lines, history = {}, db and db.history or {}
+  for i = #history, math.max(1, #history - 19), -1 do
+    local h = history[i]
+    lines[#lines + 1] = ("%s | %ds | observed command %s, gained %s, spent %s | Command %s, Reckoning %s / total %s"):format(date("%d %b %H:%M", h.at), math.floor(h.duration), tostring(h.command or "?"), tostring(h.gained or "?"), tostring(h.spent or "?"), RC.Short(h.cmd), RC.Short(h.reck), RC.Short(h.total))
+  end
+  if #lines == 0 then lines[1] = "No recorded fights yet." end
+  return lines
 end
 
 function RC.ResetSession()
