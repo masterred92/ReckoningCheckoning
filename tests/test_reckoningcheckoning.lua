@@ -172,4 +172,48 @@ RC.FinishFight(RC.fight, nil)
 check(#history == count, "duplicate fight finish ignored")
 M.prints = {}; M.slash("/reck", "history")
 check(M.printed("observed"), "history command reports observations")
+
+-- Regression: an old meter session must not be attributed to a new fight.
+RC.ResetSession()
+M.holdMeterSession = true
+M.fire("PLAYER_REGEN_DISABLED"); M.combat = true
+M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "stale-meter-regression", 20424)
+M.meter = { total = 99999, rows = { { 20424, 99999 } } }
+M.combat = false; M.fire("PLAYER_REGEN_ENABLED"); M.advance(5)
+check(RC.lastFight and RC.lastFight.total == nil, "stale meter session rejected")
+-- Regression: a rapid second pull retains the observations of the first, without stale damage.
+local previous = #RC.DB().history
+M.fire("PLAYER_REGEN_DISABLED"); M.combat = true
+M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "rapid-pull-regression", 20424)
+M.combat = false; M.fire("PLAYER_REGEN_ENABLED")
+M.fire("PLAYER_REGEN_DISABLED"); M.combat = true
+check(#RC.DB().history == previous + 1 and RC.DB().history[previous + 1].total == nil, "rapid pull preserves previous observation")
+M.holdMeterSession = false
+M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "new-pull-regression", 20424)
+M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "new-pull-regression", 20424)
+check(RC.fight.command == 1, "duplicate cast GUID counts once")
+M.combat = false; M.meter = { total = 1000, rows = { { 20424, 300 } } }
+M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
+check(RC.lastFight.cmd == 300, "fresh identified meter session accepted")
+local average = RC.SessionStats().cmdAvg
+check(average == 300, "matched session average uses observed sample")
+-- A fight with readable damage but no visible procs/casts cannot inflate that average.
+M.fire("PLAYER_REGEN_DISABLED"); M.combat = true
+M.combat = false; M.meter = { total = 1000, rows = { { 20424, 700 } } }
+M.fire("PLAYER_REGEN_ENABLED"); M.advance(1)
+check(RC.SessionStats().cmdAvg == average, "unpaired damage excluded from average")
+M.slash("/reck", "historyui")
+check(UI.HistoryFrame() and UI.HistoryFrame():IsShown(), "graphical history opens")
+check(UI.HistoryFrame().rows[1]:IsShown(), "recent history row visible")
+M.slash("/reck", "unlock")
+local savedHeight = RC.Settings().height
+M.slash("/reck", "compact")
+check(RC.Settings().compact and UI.Frame():GetHeight() == 64 and not UI.Frame().lines:IsShown(), "compact mode")
+M.slash("/reck", "compact")
+check(RC.Settings().height == savedHeight and UI.Frame():GetHeight() == savedHeight, "full size preserved")
+M.slash("/reck", "lock"); M.slash("/reck", "clickthrough")
+check(RC.Settings().clickThrough and RC.Settings().locked, "click-through setting")
+M.slash("/reck", "unlock")
+
+
 M.done("ReckoningCheckoning")
