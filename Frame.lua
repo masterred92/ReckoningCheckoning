@@ -362,6 +362,9 @@ SlashCmdList.KENNYRECKONINGCHECKONING = function(msg)
       local tag = RC.COMMAND_METER[row.spellID] and "  <- Seal of Command" or (RC.RECK_METER[row.spellID] and "  <- Reckoning" or "")
       Core.Print(("  %d  %s  %s%s"):format(row.spellID, tostring(name), RC.Short(row.amount), tag))
     end
+  elseif cmd == "history" then
+    Core.Print("Recent fights: observed values only; unknown values are ?.")
+    for _, line in ipairs(RC.HistoryLines()) do Core.Print(line) end
   elseif cmd == "debug" then Core.PrintDebug()
   elseif cmd == "report" then Core.ShowReport(RC.StateLines())
   else help() end
