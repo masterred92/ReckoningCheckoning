@@ -344,7 +344,7 @@ function RC.MeterSource(excluded)
   if C_DamageMeter.GetAvailableCombatSessions and C_DamageMeter.GetCombatSessionSourceFromID then
     local ok, list = pcall(C_DamageMeter.GetAvailableCombatSessions)
     local newest
-    if ok and type(list) == "table" then
+    if ok and not C.IsSecret(list) and type(list) == "table" then
       for _, s in ipairs(list) do
         local id = C.SafeNumber(s.sessionID)
         if id and (not excluded or not excluded[id]) and (not newest or id > newest) then newest = id end
