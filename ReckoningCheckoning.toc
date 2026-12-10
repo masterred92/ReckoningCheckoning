@@ -2,7 +2,7 @@
 ## Title: Reckoning Checkoning
 ## Notes: Track visible Reckoning charges and Seal of Command procs in a holy-gold Paladin tracker. Post-combat damage and graphical history when data is available.
 ## Author: Kenny
-## Version: 1.2.1
+## Version: 1.2.2
 ## SavedVariables: KennyReckoningCheckoningDB
 ## X-License: MIT
 ## IconTexture: Interface\Icons\Spell_Holy_BlessingOfStrength
