@@ -104,11 +104,11 @@ function UI.Build(database, s)
   frame:SetScript("OnEnter", function() hovering = true; UI.UpdateAlpha() end)
   frame:SetScript("OnLeave", function() hovering = false; UI.UpdateAlpha() end)
   frame:SetScript("OnMouseUp", function(self, button) if button == "RightButton" then UI.OpenMenu(self) end end)
-  frame:SetScript("OnDragStart", function(self) if not settings.locked then self:StartMoving() end end)
+  frame:SetScript("OnDragStart", function(self) if not settings.locked and not C.InCombat() then self:StartMoving() end end)
   frame:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     local p, _, _, x, y = self:GetPoint()
-    db.point = { p, x, y }
+    if p then db.point = { p, x, y } end
   end)
 
   local icon = frame:CreateTexture(nil, "ARTWORK")
@@ -182,7 +182,7 @@ function UI.Build(database, s)
   grip:SetSize(14, 14)
   grip:SetPoint("BOTTOMRIGHT", -4, 4)
   grip:SetNormalTexture(GRIP)
-  grip:SetScript("OnMouseDown", function() if not settings.locked then frame:StartSizing("BOTTOMRIGHT") end end)
+  grip:SetScript("OnMouseDown", function() if not settings.locked and not C.InCombat() then frame:StartSizing("BOTTOMRIGHT") end end)
   grip:SetScript("OnMouseUp", function()
     frame:StopMovingOrSizing()
     if settings.compact then return end
@@ -258,7 +258,15 @@ function UI.RefreshCharges()
 end
 
 function UI.OnCombat(inCombat)
-  if frame then frame.reset:SetShown(not inCombat and not settings.compact); UI.UpdateAlpha() end -- no Reset button in combat
+  if frame then
+    if inCombat then
+      frame:StopMovingOrSizing()
+      local hw = UI.HistoryFrame and UI.HistoryFrame()
+      if hw then hw:Hide() end
+    end
+    frame.reset:SetShown(not inCombat and not settings.compact)
+    UI.UpdateAlpha()
+  end -- no Reset button in combat
   if inCombat and not ticker then
     ticker = C_Timer.NewTicker(0.5, function() Core.SafeCall("live", UI.RenderLive) end)
   elseif not inCombat and ticker then
@@ -402,7 +410,7 @@ function UI.ShowHistory()
     w:SetSize(400, 422); w:SetPoint("CENTER"); w:SetFrameStrata("DIALOG")
     w:SetClampedToScreen(true); w:EnableMouse(true); w:SetMovable(true)
     w:RegisterForDrag("LeftButton")
-    w:SetScript("OnDragStart", w.StartMoving)
+    w:SetScript("OnDragStart", function(self) if not C.InCombat() then self:StartMoving() end end)
     w:SetScript("OnDragStop", w.StopMovingOrSizing)
     w:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
       edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
@@ -494,7 +502,7 @@ SlashCmdList.KENNYRECKONINGCHECKONING = function(msg)
     Core.Print("Recent fights: observed values only; unknown values are ?.")
     for _, line in ipairs(RC.HistoryLines()) do Core.Print(line) end
   elseif cmd == "debug" then Core.PrintDebug()
-  elseif cmd == "report" then Core.ShowReport(RC.StateLines())
+  elseif cmd == "report" then if C.InCombat() then Core.Print(L["not in combat."]) else Core.ShowReport(RC.StateLines()) end
   else help() end
 end
 
